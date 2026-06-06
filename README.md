@@ -1,5 +1,9 @@
 # 電子安全圍籬 Android App
 
+## 專案說明
+
+此專案為成功大學工資管碩專班**行動網路技術與應用**(劉任修教授授課)之期末報告，以規格驅動開發([文件連結](specs.md))加上Codex輔助寫成。
+
 這是一個以 Android 裝置端 AI 為核心的安全警戒區監控 App。它使用手機或平板的即時相機畫面，透過 MediaPipe Object Detector 載入本機 `.tflite` 模型偵測人員，並在畫面上疊加警戒區多邊形、偵測框與狀態提示。
 
 當 App 偵測到人員進入使用者設定的警戒區，且符合信心分數、重疊比例、連續影格或停留時間等條件時，會觸發警報、產生事件截圖，並把入侵事件存入本機 Room 資料庫，方便後續查詢。
@@ -247,4 +251,3 @@ app/src/test/java/com/example/myapplication/IntrusionEngineTest.kt
 - `.idea/`
 - `app/build/`
 - 根目錄截圖與本機筆記
-- `specs.md`
