@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +82,8 @@ fun MonitorScreen(
     val photoCaptureManager = remember(context) { PhotoCaptureManager(context) }
     val scope = rememberCoroutineScope()
     var isEditing by remember { mutableStateOf(false) }
+    var recognitionEnabled by remember { mutableStateOf(false) }
+    var cameraFps by remember { mutableStateOf(0f) }
     var draftPoints by remember(fence?.id, fence?.points) { mutableStateOf(fence?.points.orEmpty()) }
     var detections by remember { mutableStateOf<List<DetectionResult>>(emptyList()) }
     var latestCameraFrame by remember { mutableStateOf<Bitmap?>(null) }
@@ -107,8 +111,22 @@ fun MonitorScreen(
         onDispose { alarmPlayer.release() }
     }
 
-    LaunchedEffect(fence, settings) {
+    LaunchedEffect(recognitionEnabled) {
+        if (!recognitionEnabled) {
+            detections = emptyList()
+            output = IntrusionOutput(IntrusionState.IDLE, false, false)
+            alarmPlayer.stop()
+            isAlarmDialogVisible = false
+        }
+    }
+
+    LaunchedEffect(fence, settings, recognitionEnabled) {
         while (true) {
+            if (!recognitionEnabled) {
+                output = IntrusionOutput(IntrusionState.IDLE, false, false)
+                delay(300L)
+                continue
+            }
             output = engine.update(detections, fence, System.currentTimeMillis())
             if (output.shouldTriggerAlarm) {
                 alarmPlayer.play()
@@ -172,9 +190,12 @@ fun MonitorScreen(
                 detections = detections,
                 fence = displayedFence,
                 isEditing = isEditing,
+                recognitionEnabled = recognitionEnabled,
+                fps = cameraFps,
                 output = output,
                 onDetections = { detections = it },
                 onFrameBitmap = { latestCameraFrame = it },
+                onFpsChanged = { cameraFps = it },
                 onAddFencePoint = { point ->
                     if (draftPoints.size < 8) draftPoints = draftPoints + point
                 },
@@ -197,6 +218,8 @@ fun MonitorScreen(
                 MainToolbar(
                     isPortrait = true,
                     eventCount = eventCount,
+                    recognitionEnabled = recognitionEnabled,
+                    onToggleRecognition = { recognitionEnabled = !recognitionEnabled },
                     onEditFence = {
                         draftPoints = fence?.points.orEmpty()
                         isEditing = true
@@ -214,9 +237,12 @@ fun MonitorScreen(
                 detections = detections,
                 fence = displayedFence,
                 isEditing = isEditing,
+                recognitionEnabled = recognitionEnabled,
+                fps = cameraFps,
                 output = output,
                 onDetections = { detections = it },
                 onFrameBitmap = { latestCameraFrame = it },
+                onFpsChanged = { cameraFps = it },
                 onAddFencePoint = { point ->
                     if (draftPoints.size < 8) draftPoints = draftPoints + point
                 },
@@ -239,6 +265,8 @@ fun MonitorScreen(
                 MainToolbar(
                     isPortrait = false,
                     eventCount = eventCount,
+                    recognitionEnabled = recognitionEnabled,
+                    onToggleRecognition = { recognitionEnabled = !recognitionEnabled },
                     onEditFence = {
                         draftPoints = fence?.points.orEmpty()
                         isEditing = true
@@ -258,17 +286,22 @@ private fun CameraWorkspace(
     detections: List<DetectionResult>,
     fence: FencePolygon?,
     isEditing: Boolean,
+    recognitionEnabled: Boolean,
+    fps: Float,
     output: IntrusionOutput,
     onDetections: (List<DetectionResult>) -> Unit,
     onFrameBitmap: (Bitmap) -> Unit,
+    onFpsChanged: (Float) -> Unit,
     onAddFencePoint: (com.example.myapplication.fence.FencePoint) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
         CameraPreview(
             personConfidence = settings.personConfidence,
+            recognitionEnabled = recognitionEnabled,
             onDetections = onDetections,
             onFrameBitmap = onFrameBitmap,
+            onFpsChanged = onFpsChanged,
             modifier = Modifier.fillMaxSize()
         )
         OverlayCanvas(
@@ -280,11 +313,12 @@ private fun CameraWorkspace(
 
         CameraStatusPill(
             isEditing = isEditing,
+            recognitionEnabled = recognitionEnabled,
             state = output.state,
+            fps = fps,
             pointCount = fence?.points?.size ?: 0,
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
+                .align(Alignment.BottomStart)
                 .padding(12.dp)
         )
     }
@@ -293,7 +327,9 @@ private fun CameraWorkspace(
 @Composable
 private fun CameraStatusPill(
     isEditing: Boolean,
+    recognitionEnabled: Boolean,
     state: IntrusionState,
+    fps: Float,
     pointCount: Int,
     modifier: Modifier = Modifier
 ) {
@@ -303,15 +339,17 @@ private fun CameraStatusPill(
         contentColor = Color.White,
         shape = RoundedCornerShape(8.dp)
     ) {
-        val text = if (isEditing) {
-            "圍籬編輯：點相機畫面新增點 ($pointCount/8)"
+        val statusText = if (isEditing) {
+            "畫面狀態：圍籬編輯 ($pointCount/8)"
         } else {
             state.displayText()
         }
+        val text = "辨識：${recognitionEnabled.displayRecognitionState()}  $statusText  FPS：${fps.displayFps()}"
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.titleSmall
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1
         )
     }
 }
@@ -324,16 +362,34 @@ private fun IntrusionState.displayText(): String =
         IntrusionState.COOLDOWN -> "畫面狀態：告警冷卻中"
     }
 
+private fun Float.displayFps(): String =
+    if (this > 0f) "%.1f".format(this) else "--"
+
+private fun Boolean.displayRecognitionState(): String =
+    if (this) "開啟" else "關閉"
+
 @Composable
 private fun MainToolbar(
     isPortrait: Boolean,
     eventCount: Int,
+    recognitionEnabled: Boolean,
+    onToggleRecognition: () -> Unit,
     onEditFence: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenInfo: () -> Unit
 ) {
     ToolbarContainer(isPortrait = isPortrait) {
+        ToolbarButton(
+            label = if (recognitionEnabled) "關閉辨識" else "開啟辨識",
+            onClick = onToggleRecognition,
+            icon = {
+                Icon(
+                    if (recognitionEnabled) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    contentDescription = null
+                )
+            }
+        )
         ToolbarButton(
             label = "圍籬編輯",
             onClick = onEditFence,

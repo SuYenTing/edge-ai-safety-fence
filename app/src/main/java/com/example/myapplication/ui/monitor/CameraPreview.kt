@@ -3,6 +3,7 @@ package com.example.myapplication.ui.monitor
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,12 +37,16 @@ import com.example.myapplication.detection.DetectionResult
 import com.example.myapplication.detection.PersonDetector
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 @Composable
 fun CameraPreview(
     personConfidence: Float,
+    recognitionEnabled: Boolean,
     onDetections: (List<DetectionResult>) -> Unit,
     onFrameBitmap: (Bitmap) -> Unit,
+    onFpsChanged: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -49,6 +55,12 @@ fun CameraPreview(
     val controller = remember(context) { CameraController(context) }
     val detector = remember(context) { PersonDetector(context.applicationContext, minScore = personConfidence) }
     val isDetecting = remember { AtomicBoolean(false) }
+    val fpsFrameCount = remember { AtomicInteger(0) }
+    val fpsWindowStartedAt = remember { AtomicLong(SystemClock.elapsedRealtime()) }
+    val currentRecognitionEnabled by rememberUpdatedState(recognitionEnabled)
+    val currentOnDetections by rememberUpdatedState(onDetections)
+    val currentOnFrameBitmap by rememberUpdatedState(onFrameBitmap)
+    val currentOnFpsChanged by rememberUpdatedState(onFpsChanged)
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -68,6 +80,12 @@ fun CameraPreview(
 
     LaunchedEffect(personConfidence) {
         detector.setMinScore(personConfidence)
+    }
+
+    LaunchedEffect(recognitionEnabled) {
+        if (!recognitionEnabled) {
+            onDetections(emptyList())
+        }
     }
 
     if (!hasPermission) {
@@ -107,8 +125,11 @@ fun CameraPreview(
                         }
 
                         scope.launch {
-                            onFrameBitmap(bitmap)
-                            onDetections(detector.detect(bitmap))
+                            currentOnFrameBitmap(bitmap)
+                            updateFps(fpsFrameCount, fpsWindowStartedAt, currentOnFpsChanged)
+                            if (currentRecognitionEnabled) {
+                                currentOnDetections(detector.detect(bitmap))
+                            }
                             isDetecting.set(false)
                         }
                     }
@@ -116,4 +137,19 @@ fun CameraPreview(
             }
         }
     )
+}
+
+private fun updateFps(
+    frameCount: AtomicInteger,
+    windowStartedAt: AtomicLong,
+    onFpsChanged: (Float) -> Unit
+) {
+    val frames = frameCount.incrementAndGet()
+    val now = SystemClock.elapsedRealtime()
+    val startedAt = windowStartedAt.get()
+    val elapsedMs = now - startedAt
+    if (elapsedMs >= 1_000L && windowStartedAt.compareAndSet(startedAt, now)) {
+        frameCount.set(0)
+        onFpsChanged(frames * 1_000f / elapsedMs)
+    }
 }
