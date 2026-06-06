@@ -9,7 +9,7 @@ Android Edge AI Safety Fence App
 
 ## 2. 專案目的
 
-開發一套可於 Android 手機端執行的 AI 工安監控 App，透過手機相機、測試圖片或測試影片進行人員辨識，並由使用者自行劃定電子圍籬範圍。當系統偵測到人員進入指定危險區域時，需即時發出告警聲、擷取事件影像並記錄事件資料。
+開發一套可於 Android 手機端執行的 AI 工安監控 App，透過手機相機、測試圖片或測試影片進行人員辨識，並由使用者自行劃定電子圍籬範圍。系統需支援「進入危險區」與「離開安全範圍」兩種告警模式；當系統偵測到人員符合設定的圍籬告警條件時，需即時發出告警聲、擷取事件影像並記錄事件資料。
 
 本系統需以 Edge AI 為核心，第一版以離線運作為主，不依賴雲端服務。
 
@@ -19,7 +19,7 @@ Android Edge AI Safety Fence App
 
 ### 3.1 實機監控情境
 
-使用者以 Android 手機對準現場危險區域，於畫面上劃定電子圍籬。系統即時辨識畫面中的人員，當人員進入圍籬區域時，手機發出警示音並拍照存證。
+使用者以 Android 手機對準現場危險區域或安全活動範圍，於畫面上劃定電子圍籬，並在設定頁選擇告警模式。系統即時辨識畫面中的人員；當告警模式為「進入危險區」時，人員進入圍籬區域會觸發警示；當告警模式為「離開安全範圍」時，人員跑出圍籬區域會觸發警示。觸發時手機需發出警示音並拍照存證。
 
 ### 3.2 模擬器測試情境
 
@@ -37,9 +37,10 @@ Android 模擬器無法有效取得真實工安場景影像，因此系統需支
 * Video Simulation Mode：使用影片測試
 * MediaPipe 人員偵測
 * 使用者自訂電子圍籬
-* Point-in-Polygon 入侵判斷
-* 入侵時播放告警聲
-* 入侵時擷取照片或影格
+* 告警模式設定：進入危險區 / 離開安全範圍
+* Point-in-Polygon 圍籬告警判斷
+* 告警事件成立時播放告警聲
+* 告警事件成立時擷取照片或影格
 * Room 儲存事件紀錄
 * 事件紀錄列表與事件照片查看
 
@@ -67,10 +68,10 @@ Android 模擬器無法有效取得真實工安場景影像，因此系統需支
 | AI 辨識 | MediaPipe Object Detector    | 偵測人員     | 使用 TFLite 模型偵測畫面中的 person    |
 | 影片播放  | Media3 ExoPlayer             | 模擬影片播放   | Video Simulation Mode 播放測試影片 |
 | 影格擷取  | MediaMetadataRetriever       | 影片抽幀     | 定期從影片取得影格進行 AI 偵測            |
-| 圍籬判斷  | Point-in-Polygon             | 判斷是否進入區域 | 判斷人員座標是否落在使用者劃定範圍內           |
-| 資料儲存  | Room                         | 記錄事件     | 儲存事件時間、照片路徑、偵測信心分數           |
-| 檔案儲存  | Android App-specific Storage | 儲存照片     | 儲存入侵事件照片或影片截圖                |
-| 告警    | SoundPool                    | 播放警示音    | 入侵事件發生時播放短促警示聲               |
+| 圍籬判斷  | Point-in-Polygon             | 判斷是否符合告警條件 | 依告警模式判斷人員座標位於圍籬內或圍籬外         |
+| 資料儲存  | Room                         | 記錄事件     | 儲存事件時間、照片路徑、偵測信心分數與告警模式     |
+| 檔案儲存  | Android App-specific Storage | 儲存照片     | 儲存告警事件照片或影片截圖                |
+| 告警    | SoundPool                    | 播放警示音    | 告警事件發生時播放短促警示聲               |
 | 非同步   | Kotlin Coroutine             | 背景任務     | 執行 AI 推論、拍照、資料庫寫入，避免 UI 卡頓   |
 
 ---
@@ -97,12 +98,12 @@ enum class MonitorMode {
 * 顯示即時相機預覽
 * 對 ImageAnalysis 取得的影像執行 person detection
 * 支援使用者在相機畫面上畫電子圍籬
-* 入侵時使用 CameraX ImageCapture 拍照
+* 告警事件成立時使用 CameraX ImageCapture 拍照
 
 第一版限制：
 
 * 固定後鏡頭
-* 固定直式畫面
+* 支援直式與橫式畫面
 * 僅前景監控
 
 ### 6.2 Image Simulation Mode
@@ -115,12 +116,12 @@ enum class MonitorMode {
 * 顯示圖片作為測試畫面
 * 對圖片執行 MediaPipe person detection
 * 支援在圖片上畫電子圍籬
-* 若人員位於圍籬內，需觸發告警與事件紀錄
+* 若人員符合目前告警模式的圍籬條件，需觸發告警與事件紀錄
 * 事件圖片可直接使用原始圖片或加上 overlay 後的截圖
 
 ### 6.3 Video Simulation Mode
 
-用途：模擬器動態測試與展示人員進入圍籬流程。
+用途：模擬器動態測試與展示人員觸發圍籬告警流程。
 
 功能需求：
 
@@ -129,7 +130,7 @@ enum class MonitorMode {
 * 支援在影片畫面上畫電子圍籬
 * 系統需定期抽取影片影格進行 person detection
 * 預設每 500ms 偵測一次
-* 若人員進入圍籬，需觸發告警與事件紀錄
+* 若人員符合目前告警模式的圍籬條件，需觸發告警與事件紀錄
 * 事件照片需儲存當下影片影格
 
 ---
@@ -180,9 +181,10 @@ val baseOptions = BaseOptions.builder()
 → 選擇模式：Camera / Image / Video
 → 載入相機、圖片或影片
 → 設定電子圍籬
+→ 於設定頁選擇告警模式：進入危險區 / 離開安全範圍
 → 開始監控
 → AI 偵測人員
-→ 判斷是否進入圍籬
+→ 依告警模式判斷是否符合圍籬告警條件
 → 觸發告警 + 存證 + 記錄
 → 查看事件紀錄
 ```
@@ -198,13 +200,28 @@ val baseOptions = BaseOptions.builder()
 → 回到監控模式
 ```
 
-### 8.3 事件紀錄查看流程
+### 8.3 告警模式設定流程
+
+```text
+點擊「設定」
+→ 選擇「進入危險區」或「離開安全範圍」
+→ 儲存或立即套用設定
+→ 回到監控模式
+```
+
+設定說明：
+
+* 「進入危險區」：電子圍籬代表危險區，人員進入圍籬內時觸發告警。
+* 「離開安全範圍」：電子圍籬代表安全活動範圍，人員離開圍籬外時觸發告警。
+* 預設告警模式為「進入危險區」，避免改變既有 MVP 行為。
+
+### 8.4 事件紀錄查看流程
 
 ```text
 點擊「事件紀錄」
 → 顯示事件列表
 → 點選單一事件
-→ 查看事件時間、模式、照片、信心分數
+→ 查看事件時間、監控模式、告警模式、照片、信心分數
 ```
 
 ---
@@ -232,7 +249,17 @@ val baseOptions = BaseOptions.builder()
 * 顯示相機、圖片或影片畫面
 * 顯示電子圍籬 overlay
 * 顯示 person bounding box
-* 顯示狀態：安全 / 疑似入侵 / 入侵中 / 冷卻中
+* 顯示目前告警模式
+* 顯示狀態：安全 / 疑似告警 / 告警中 / 冷卻中
+* 支援直式與橫式版面
+
+版面需求：
+
+* 橫式畫面：主要預覽區在左側或中央，工具列固定於右側直向排列。
+* 直式畫面：主要預覽區在上方，工具列固定於底部橫向排列。
+* 直式底部工具列需保留編輯圍籬、事件紀錄、設定、資訊等操作。
+* 圍籬編輯模式在直式時同樣使用底部橫向工具列，包含返回、儲存、復原、清除。
+* 旋轉畫面後，相機預覽、Overlay、person bounding box 與電子圍籬需維持同一座標系。
 
 操作：
 
@@ -241,6 +268,7 @@ val baseOptions = BaseOptions.builder()
 * 編輯圍籬
 * 清除圍籬
 * 查看紀錄
+* 開啟設定頁
 
 ### 9.3 FenceEditorScreen
 
@@ -272,6 +300,24 @@ val baseOptions = BaseOptions.builder()
 * 顯示事件時間
 * 顯示偵測信心分數
 * 顯示事件模式 Camera / Image / Video
+* 顯示告警模式：進入危險區 / 離開安全範圍
+
+### 9.6 SettingsScreen
+
+功能：
+
+* 顯示並調整 person confidence threshold
+* 顯示並調整圍籬判斷門檻
+* 顯示並調整告警成立時間或連續幀門檻
+* 顯示並調整告警冷卻時間
+* 新增告警模式切換控制
+
+告警模式控制：
+
+* 使用兩段式選項或下拉選單呈現。
+* 選項為「進入危險區」與「離開安全範圍」。
+* 切換後需立即影響 MonitorScreen 的 IntrusionEngine 判斷。
+* 回到監控畫面時需能看出目前套用的告警模式。
 
 ---
 
@@ -282,6 +328,8 @@ app/
  ├─ ui/
  │   ├─ main/
  │   │   └─ MainScreen.kt
+ │   ├─ settings/
+ │   │   └─ SettingsScreen.kt
  │   ├─ monitor/
  │   │   ├─ MonitorScreen.kt
  │   │   ├─ CameraPreview.kt
@@ -336,6 +384,8 @@ app/
  │
  ├─ model/
  │   ├─ MonitorMode.kt
+ │   ├─ AlertMode.kt
+ │   ├─ MonitoringSettings.kt
  │   ├─ IntrusionState.kt
  │   └─ IntrusionOutput.kt
  │
@@ -362,7 +412,34 @@ data class DetectionResult(
 }
 ```
 
-### 11.2 FencePoint
+### 11.2 AlertMode
+
+```kotlin
+enum class AlertMode {
+    DANGER_ZONE_ENTRY,
+    SAFE_ZONE_EXIT
+}
+```
+
+說明：
+
+* `DANGER_ZONE_ENTRY`：電子圍籬代表危險區，人員進入圍籬內時觸發告警。
+* `SAFE_ZONE_EXIT`：電子圍籬代表安全活動範圍，人員離開圍籬外時觸發告警。
+* 預設值為 `DANGER_ZONE_ENTRY`。
+
+### 11.3 MonitoringSettings
+
+```kotlin
+data class MonitoringSettings(
+    val alertMode: AlertMode = AlertMode.DANGER_ZONE_ENTRY,
+    val personConfidence: Float = 0.5f,
+    val overlapThreshold: Float = 0.2f,
+    val intrusionSeconds: Float = 3f,
+    val cooldownSeconds: Float = 3f
+)
+```
+
+### 11.4 FencePoint
 
 ```kotlin
 data class FencePoint(
@@ -371,7 +448,7 @@ data class FencePoint(
 )
 ```
 
-### 11.3 FencePolygon
+### 11.5 FencePolygon
 
 ```kotlin
 data class FencePolygon(
@@ -381,7 +458,7 @@ data class FencePolygon(
 )
 ```
 
-### 11.4 IntrusionState
+### 11.6 IntrusionState
 
 ```kotlin
 enum class IntrusionState {
@@ -392,7 +469,7 @@ enum class IntrusionState {
 }
 ```
 
-### 11.5 IntrusionOutput
+### 11.7 IntrusionOutput
 
 ```kotlin
 data class IntrusionOutput(
@@ -405,7 +482,7 @@ data class IntrusionOutput(
 
 ---
 
-## 12. 入侵判斷邏輯
+## 12. 圍籬告警判斷邏輯
 
 ### 12.1 判斷規則
 
@@ -413,8 +490,16 @@ data class IntrusionOutput(
 2. 信心分數需大於等於 `0.5f`。
 3. 取人物 bounding box 的底部中心點。
 4. 使用 Point-in-Polygon 判斷該點是否位於電子圍籬內。
-5. 需連續 3 幀成立才視為入侵。
-6. 事件觸發後進入冷卻時間，避免重複告警與重複拍照。
+5. 若 `AlertMode == DANGER_ZONE_ENTRY`，人員位於圍籬內即符合告警條件。
+6. 若 `AlertMode == SAFE_ZONE_EXIT`，人員位於圍籬外即符合告警條件。
+7. 需連續 3 幀或持續達設定秒數成立，才視為有效告警事件。
+8. 事件觸發後進入冷卻時間，避免重複告警與重複拍照。
+
+補充：
+
+* 電子圍籬不足 3 點時，不得觸發任一告警模式。
+* 畫面中有多個 person 時，只要任一 person 符合目前告警模式，即可進入 PENDING/ACTIVE 流程。
+* 第一版使用同一個電子圍籬，不建立第二套安全範圍或危險區資料。
 
 ### 12.2 Point-in-Polygon
 
@@ -448,7 +533,8 @@ fun isPointInPolygon(x: Float, y: Float, polygon: List<FencePoint>): Boolean {
 class IntrusionEngine(
     private val requiredFrames: Int = 3,
     private val cooldownMs: Long = 3000L,
-    private val minScore: Float = 0.5f
+    private val minScore: Float = 0.5f,
+    private val alertMode: AlertMode = AlertMode.DANGER_ZONE_ENTRY
 ) {
     fun update(
         detections: List<DetectionResult>,
@@ -464,10 +550,10 @@ class IntrusionEngine(
 
 ```text
 IDLE
-→ PENDING：偵測到人進入圍籬，但尚未達連續幀門檻
+→ PENDING：偵測到人符合目前告警模式，但尚未達連續幀或持續時間門檻
 → ACTIVE：連續 3 幀成立，觸發告警與截圖
 → COOLDOWN：事件觸發後進入冷卻
-→ IDLE：冷卻結束且未偵測入侵
+→ IDLE：冷卻結束且未偵測到告警條件
 ```
 
 ---
@@ -491,6 +577,11 @@ shouldCapturePhoto == true
 → 寫入 Room 事件資料
 → 更新 UI 狀態
 ```
+
+事件資料需一併記錄當下告警模式：
+
+* `DANGER_ZONE_ENTRY`：人員進入危險區。
+* `SAFE_ZONE_EXIT`：人員離開安全範圍。
 
 ### 13.2 不同模式的存證方式
 
@@ -524,6 +615,7 @@ data class FenceEntity(
 data class IntrusionEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val mode: String,
+    val alertMode: String,
     val fenceId: Long?,
     val startedAt: Long,
     val endedAt: Long? = null,
@@ -583,6 +675,9 @@ intrusion_video_20260520_143150.jpg
 
 ### 16.2 告警條件
 
+* 依設定頁目前的告警模式判斷
+* 「進入危險區」模式：人員進入圍籬內時成立
+* 「離開安全範圍」模式：人員離開圍籬外時成立
 * 僅在事件首次成立時播放
 * 預設冷卻時間 3 秒
 * 冷卻期間不得重複播放
@@ -602,6 +697,12 @@ AndroidManifest 需包含：
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
 ```
+
+Activity 方向需求：
+
+* `MainActivity` 不得使用 `android:screenOrientation="landscape"` 鎖定橫式。
+* App 需允許 Android 依裝置方向切換直式與橫式。
+* 第一版不要求手動處理 `configChanges`，可讓 Activity 在旋轉時依 Android 預設生命週期重建。
 
 若使用 Photo Picker 選擇圖片或影片，Android 13+ 優先使用 Photo Picker，盡量避免要求完整儲存權限。
 
@@ -724,21 +825,26 @@ implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:<version>")
 * 可建立至少 3 點多邊形
 * 可儲存並重新載入
 
-### Phase 6：入侵判斷
+### Phase 6：圍籬告警判斷
 
-目標：完成電子圍籬判斷。
+目標：完成電子圍籬告警判斷，支援進入危險區與離開安全範圍兩種模式。
 
 工作：
 
 * 實作 Point-in-Polygon
+* 實作 AlertMode 與 MonitoringSettings
+* 設定頁加入告警模式切換
 * 實作 IntrusionEngine
+* IntrusionEngine 依 AlertMode 判斷圍籬內或圍籬外
 * 連續 3 幀判斷
 * 狀態切換 IDLE/PENDING/ACTIVE/COOLDOWN
 
 驗收：
 
-* 人員進入圍籬時狀態變為 ACTIVE
-* 人員未進入時維持 IDLE
+* 告警模式為「進入危險區」時，人員進入圍籬狀態變為 ACTIVE
+* 告警模式為「進入危險區」時，人員未進入圍籬維持 IDLE
+* 告警模式為「離開安全範圍」時，人員離開圍籬狀態變為 ACTIVE
+* 告警模式為「離開安全範圍」時，人員仍在圍籬內維持 IDLE
 
 ### Phase 7：告警與存證
 
@@ -750,12 +856,14 @@ implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:<version>")
 * Camera Mode 拍照
 * Image/Video Mode 儲存當前畫面
 * 寫入 Room
+* Room 事件資料寫入 alertMode
 
 驗收：
 
-* 入侵時會有聲音
-* 入侵時會產生事件圖片
-* 入侵時會寫入事件資料
+* 告警事件成立時會有聲音
+* 告警事件成立時會產生事件圖片
+* 告警事件成立時會寫入事件資料
+* 事件資料包含告警模式
 
 ### Phase 8：事件紀錄頁
 
@@ -765,12 +873,13 @@ implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:<version>")
 
 * EventHistoryScreen
 * EventDetailScreen
-* 顯示縮圖、時間、模式、confidence
+* 顯示縮圖、時間、監控模式、告警模式、confidence
 
 驗收：
 
 * 可查看事件列表
 * 可點擊查看事件照片
+* 可查看事件是「進入危險區」或「離開安全範圍」觸發
 
 ### Phase 9：測試與優化
 
@@ -779,6 +888,8 @@ implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:<version>")
 工作：
 
 * 座標對齊修正
+* 直式與橫式版面測試
+* 旋轉後相機重啟與 Overlay 對齊測試
 * 誤報測試
 * 冷卻時間測試
 * 效能測試
@@ -787,6 +898,9 @@ implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:<version>")
 驗收：
 
 * 三種模式皆可正常觸發事件
+* Camera Mode 可在直式與橫式使用
+* 直式工具列顯示於底部且可正常操作
+* 橫式工具列維持右側直向排列
 * 不會連續狂叫或連續狂拍
 * UI 不明顯卡頓
 
@@ -798,15 +912,20 @@ MVP 完成需符合以下條件：
 
 * App 可在 Android Studio 編譯成功
 * 可於實機使用 Camera Mode
+* 可於實機直式使用 Camera Mode
+* 可於實機橫式使用 Camera Mode
 * 可於模擬器使用 Image Simulation Mode
 * 可於模擬器使用 Video Simulation Mode
 * 可載入 MediaPipe `.tflite` 模型
 * 可偵測畫面中的 person
 * 可在畫面上繪製電子圍籬
-* 可判斷 person 是否進入圍籬
-* 入侵時可播放告警聲
-* 入侵時可儲存事件圖片
-* 入侵時可寫入 Room 事件紀錄
+* 可在設定頁切換告警模式：進入危險區 / 離開安全範圍
+* 可判斷 person 是否進入危險區
+* 可判斷 person 是否離開安全範圍
+* 告警事件成立時可播放告警聲
+* 告警事件成立時可儲存事件圖片
+* 告警事件成立時可寫入 Room 事件紀錄
+* 事件紀錄可顯示告警模式
 * 可於事件紀錄頁查看歷史事件
 
 ---
@@ -817,10 +936,10 @@ MVP 完成需符合以下條件：
 
 Camera Preview、MediaPipe detection result、Compose Overlay 與使用者點選座標必須統一座標系。第一版建議：
 
-* 固定直式
+* 支援直式與橫式
 * 固定後鏡頭
 * Preview 與 Overlay 使用相同尺寸
-* 先確認 bounding box 畫準，再接入侵判斷
+* 先確認 bounding box 畫準，再接圍籬告警判斷
 
 ### 21.2 效能
 
@@ -833,7 +952,7 @@ Camera Preview、MediaPipe detection result、Compose Overlay 與使用者點選
 
 需避免以下問題：
 
-* 同一人停留圍籬內造成連續告警
+* 同一人持續符合告警條件造成連續告警
 * 同一事件連續拍大量照片
 * detection 短暫抖動造成誤報
 
@@ -851,7 +970,7 @@ MediaPipe Task API 使用的 `.tflite` 模型需具備 metadata。不可任意�
 2. 建立 MainScreen 與 MonitorMode 切換
 3. 完成 Image Simulation Mode
 4. 完成 Point-in-Polygon 與 Fence Canvas
-5. 完成 IntrusionEngine 單元邏輯
+5. 完成 AlertMode 設定與 IntrusionEngine 單元邏輯
 6. 接入 MediaPipe Object Detector
 7. 完成 Video Simulation Mode
 8. 完成 Camera Mode
@@ -859,7 +978,7 @@ MediaPipe Task API 使用的 `.tflite` 模型需具備 metadata。不可任意�
 10. 加入 Room 事件紀錄
 11. 加入 EventHistoryScreen
 
-理由：先從圖片模式開始，最容易在模擬器測試，也最容易確認 AI 偵測、圍籬與入侵判斷邏輯正確，再接影片與相機模式。
+理由：先從圖片模式開始，最容易在模擬器測試，也最容易確認 AI 偵測、圍籬與告警模式判斷邏輯正確，再接影片與相機模式。
 
 ---
 
@@ -1233,4 +1352,4 @@ fun AppRoot(startupViewModel: StartupViewModel) {
 
 ## 26. 一句話需求摘要
 
-請開發一個 Android Kotlin App，支援相機、圖片與影片三種模式，使用 MediaPipe 偵測人員，讓使用者可在畫面上劃定電子圍籬，當人員進入圍籬時播放警示音、擷取事件照片並以 Room 儲存事件紀錄；模型需由 Codex 在開發或建置階段下載並放入 `app/src/main/assets/models/person_detector.tflite`，隨 APK 一起打包，App 執行時直接從 assets 載入，不需執行時下載模型；App 啟動時需顯示專業 Splash Screen，並在初始化資料庫與 AI 偵測器準備完成後進入主畫面。
+請開發一個 Android Kotlin App，支援相機、圖片與影片三種模式，使用 MediaPipe 偵測人員，讓使用者可在畫面上劃定電子圍籬，並可在設定頁選擇「進入危險區」或「離開安全範圍」告警模式；當人員符合目前告警模式時播放警示音、擷取事件照片並以 Room 儲存事件紀錄與告警模式；模型需由 Codex 在開發或建置階段下載並放入 `app/src/main/assets/models/person_detector.tflite`，隨 APK 一起打包，App 執行時直接從 assets 載入，不需執行時下載模型；App 啟動時需顯示專業 Splash Screen，並在初始化資料庫與 AI 偵測器準備完成後進入主畫面。

@@ -1,20 +1,25 @@
 package com.example.myapplication.ui.monitor
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -43,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.alarm.AlarmPlayer
@@ -139,73 +145,148 @@ fun MonitorScreen(
         )
     }
 
-    Row(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            CameraPreview(
-                personConfidence = settings.personConfidence,
-                onDetections = { detections = it },
-                onFrameBitmap = { latestCameraFrame = it },
-                modifier = Modifier.fillMaxSize()
-            )
-            OverlayCanvas(
+    val isPortrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+    val onBackFromEditing = {
+        draftPoints = fence?.points.orEmpty()
+        isEditing = false
+    }
+    val onSaveEditedFence = {
+        if (draftPoints.size >= 3) {
+            scope.launch {
+                onSaveFence(
+                    FencePolygon(
+                        id = fence?.id ?: 0L,
+                        name = fence?.name ?: "Camera Fence",
+                        points = draftPoints
+                    )
+                )
+                isEditing = false
+            }
+        }
+    }
+
+    if (isPortrait) {
+        Column(modifier = modifier.fillMaxSize().background(Color.Black)) {
+            CameraWorkspace(
+                settings = settings,
                 detections = detections,
                 fence = displayedFence,
                 isEditing = isEditing,
+                output = output,
+                onDetections = { detections = it },
+                onFrameBitmap = { latestCameraFrame = it },
                 onAddFencePoint = { point ->
                     if (draftPoints.size < 8) draftPoints = draftPoints + point
-                }
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth()
             )
 
-            CameraStatusPill(
+            if (isEditing) {
+                FenceEditToolbar(
+                    isPortrait = true,
+                    canUndo = draftPoints.isNotEmpty(),
+                    canSave = draftPoints.size >= 3,
+                    onBack = onBackFromEditing,
+                    onUndoPoint = {
+                        if (draftPoints.isNotEmpty()) draftPoints = draftPoints.dropLast(1)
+                    },
+                    onClearFence = { draftPoints = emptyList() },
+                    onSaveFence = onSaveEditedFence
+                )
+            } else {
+                MainToolbar(
+                    isPortrait = true,
+                    eventCount = eventCount,
+                    onEditFence = {
+                        draftPoints = fence?.points.orEmpty()
+                        isEditing = true
+                    },
+                    onOpenHistory = onOpenHistory,
+                    onOpenSettings = onOpenSettings,
+                    onOpenInfo = onOpenInfo
+                )
+            }
+        }
+    } else {
+        Row(modifier = modifier.fillMaxSize().background(Color.Black)) {
+            CameraWorkspace(
+                settings = settings,
+                detections = detections,
+                fence = displayedFence,
                 isEditing = isEditing,
-                state = output.state,
-                pointCount = displayedFence?.points?.size ?: 0,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(12.dp)
+                output = output,
+                onDetections = { detections = it },
+                onFrameBitmap = { latestCameraFrame = it },
+                onAddFencePoint = { point ->
+                    if (draftPoints.size < 8) draftPoints = draftPoints + point
+                },
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
-        }
 
-        if (isEditing) {
-            FenceEditToolbar(
-                canUndo = draftPoints.isNotEmpty(),
-                canSave = draftPoints.size >= 3,
-                onBack = {
-                    draftPoints = fence?.points.orEmpty()
-                    isEditing = false
-                },
-                onUndoPoint = {
-                    if (draftPoints.isNotEmpty()) draftPoints = draftPoints.dropLast(1)
-                },
-                onClearFence = { draftPoints = emptyList() },
-                onSaveFence = {
-                    if (draftPoints.size >= 3) {
-                        scope.launch {
-                            onSaveFence(
-                                FencePolygon(
-                                    id = fence?.id ?: 0L,
-                                    name = fence?.name ?: "Camera Fence",
-                                    points = draftPoints
-                                )
-                            )
-                            isEditing = false
-                        }
-                    }
-                }
-            )
-        } else {
-            MainToolbar(
-                eventCount = eventCount,
-                onEditFence = {
-                    draftPoints = fence?.points.orEmpty()
-                    isEditing = true
-                },
-                onOpenHistory = onOpenHistory,
-                onOpenSettings = onOpenSettings,
-                onOpenInfo = onOpenInfo
-            )
+            if (isEditing) {
+                FenceEditToolbar(
+                    isPortrait = false,
+                    canUndo = draftPoints.isNotEmpty(),
+                    canSave = draftPoints.size >= 3,
+                    onBack = onBackFromEditing,
+                    onUndoPoint = {
+                        if (draftPoints.isNotEmpty()) draftPoints = draftPoints.dropLast(1)
+                    },
+                    onClearFence = { draftPoints = emptyList() },
+                    onSaveFence = onSaveEditedFence
+                )
+            } else {
+                MainToolbar(
+                    isPortrait = false,
+                    eventCount = eventCount,
+                    onEditFence = {
+                        draftPoints = fence?.points.orEmpty()
+                        isEditing = true
+                    },
+                    onOpenHistory = onOpenHistory,
+                    onOpenSettings = onOpenSettings,
+                    onOpenInfo = onOpenInfo
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun CameraWorkspace(
+    settings: MonitoringSettings,
+    detections: List<DetectionResult>,
+    fence: FencePolygon?,
+    isEditing: Boolean,
+    output: IntrusionOutput,
+    onDetections: (List<DetectionResult>) -> Unit,
+    onFrameBitmap: (Bitmap) -> Unit,
+    onAddFencePoint: (com.example.myapplication.fence.FencePoint) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        CameraPreview(
+            personConfidence = settings.personConfidence,
+            onDetections = onDetections,
+            onFrameBitmap = onFrameBitmap,
+            modifier = Modifier.fillMaxSize()
+        )
+        OverlayCanvas(
+            detections = detections,
+            fence = fence,
+            isEditing = isEditing,
+            onAddFencePoint = onAddFencePoint
+        )
+
+        CameraStatusPill(
+            isEditing = isEditing,
+            state = output.state,
+            pointCount = fence?.points?.size ?: 0,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(12.dp)
+        )
     }
 }
 
@@ -245,13 +326,14 @@ private fun IntrusionState.displayText(): String =
 
 @Composable
 private fun MainToolbar(
+    isPortrait: Boolean,
     eventCount: Int,
     onEditFence: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenInfo: () -> Unit
 ) {
-    ToolbarColumn {
+    ToolbarContainer(isPortrait = isPortrait) {
         ToolbarButton(
             label = "圍籬編輯",
             onClick = onEditFence,
@@ -278,6 +360,7 @@ private fun MainToolbar(
 
 @Composable
 private fun FenceEditToolbar(
+    isPortrait: Boolean,
     canUndo: Boolean,
     canSave: Boolean,
     onBack: () -> Unit,
@@ -285,7 +368,7 @@ private fun FenceEditToolbar(
     onClearFence: () -> Unit,
     onSaveFence: () -> Unit
 ) {
-    ToolbarColumn {
+    ToolbarContainer(isPortrait = isPortrait) {
         ToolbarButton(
             label = "返回",
             onClick = onBack,
@@ -312,18 +395,36 @@ private fun FenceEditToolbar(
 }
 
 @Composable
-private fun ToolbarColumn(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(112.dp)
-            .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surface)
-            .statusBarsPadding()
-            .padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        content()
+private fun ToolbarContainer(
+    isPortrait: Boolean,
+    content: @Composable () -> Unit
+) {
+    if (isPortrait) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .navigationBarsPadding()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            content()
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .width(112.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.surface)
+                .statusBarsPadding()
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            content()
+        }
     }
 }
 
