@@ -27,6 +27,8 @@
 - 使用 `ImageAnalysis` 分析最新影格，避免分析排隊造成延遲。
 - 將相機影格轉成 `Bitmap` 後交給 MediaPipe 偵測。
 - 將偵測結果回傳至 Compose 狀態，用於畫面疊圖與入侵判斷。
+- 辨識功能可由工具列手動開啟或關閉；App 每次開啟時預設為關閉辨識。
+- 監控畫面左下角以單行顯示辨識狀態、畫面狀態與 FPS。
 
 ### 裝置端 AI 人員偵測
 
@@ -57,6 +59,7 @@ app/src/main/assets/models/efficientdet_lite0.tflite
 - 多邊形最多支援 8 個頂點。
 - 支援儲存、復原上一點、清除全部頂點。
 - 監控畫面會繪製警戒區、頂點、AI 偵測框、信心分數與偵測框底部中心點。
+- 圍籬編輯時狀態列會顯示目前編輯點數。
 
 ### 入侵判斷
 
@@ -204,8 +207,8 @@ app/src/main/java/com/example/myapplication/
 | --- | --- |
 | `MainActivity.kt` | App 入口，初始化資料庫、Repository、Detector 與 Compose root |
 | `MainScreen.kt` | 管理監控、歷史、設定與資訊畫面切換 |
-| `MonitorScreen.kt` | 監控主畫面、警戒區編輯、警報觸發與事件保存 |
-| `CameraPreview.kt` | CameraX preview 與影格偵測 |
+| `MonitorScreen.kt` | 監控主畫面、辨識開關、狀態列、警戒區編輯、警報觸發與事件保存 |
+| `CameraPreview.kt` | CameraX preview、影格偵測、辨識啟停與 FPS 回報 |
 | `PersonDetector.kt` | MediaPipe ObjectDetector 封裝 |
 | `IntrusionEngine.kt` | 入侵判斷狀態機與重疊比例計算 |
 | `OverlayCanvas.kt` | 繪製警戒區、偵測框與信心分數 |

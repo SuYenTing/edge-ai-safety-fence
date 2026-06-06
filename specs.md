@@ -251,10 +251,14 @@ val baseOptions = BaseOptions.builder()
 * 顯示 person bounding box
 * 顯示目前告警模式
 * 顯示狀態：安全 / 疑似告警 / 告警中 / 冷卻中
+* 顯示辨識開關狀態，App 每次開啟時預設關閉辨識
+* 顯示 FPS
 * 支援直式與橫式版面
 
 版面需求：
 
+* 狀態資訊固定顯示於畫面左下角。
+* 狀態資訊需以單行文字呈現，欄位順序為：辨識、畫面狀態、FPS。
 * 橫式畫面：主要預覽區在左側或中央，工具列固定於右側直向排列。
 * 直式畫面：主要預覽區在上方，工具列固定於底部橫向排列。
 * 直式底部工具列需保留編輯圍籬、事件紀錄、設定、資訊等操作。
@@ -263,8 +267,8 @@ val baseOptions = BaseOptions.builder()
 
 操作：
 
-* 開始監控
-* 停止監控
+* 開啟辨識
+* 關閉辨識
 * 編輯圍籬
 * 清除圍籬
 * 查看紀錄
@@ -947,6 +951,7 @@ Camera Preview、MediaPipe detection result、Compose Overlay 與使用者點選
 * Video Simulation Mode 預設每 500ms 偵測一次
 * AI 推論需放背景執行緒
 * UI 更新需避免過於頻繁
+* Camera Mode 需回報 FPS 供監控畫面狀態列顯示
 
 ### 21.3 告警防抖
 
