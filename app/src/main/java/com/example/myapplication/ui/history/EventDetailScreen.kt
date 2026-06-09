@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.history
 
+import android.content.res.Configuration
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.local.IntrusionEventEntity
@@ -45,49 +48,91 @@ fun EventDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Surface(
-            modifier = Modifier
-                .width(320.dp)
-                .fillMaxHeight(),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            tonalElevation = 1.dp,
-            shape = RoundedCornerShape(8.dp)
+    val isPortrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+
+    if (isPortrait) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Button(onClick = onBack) {
-                    Icon(Icons.Outlined.ArrowBack, contentDescription = null)
-                    Text("返回")
-                }
+            EventInfoPanel(
+                event = event,
+                onBack = onBack,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                if (event == null) {
-                    Text("找不到這筆事件")
-                    return@Column
-                }
+            CapturedImage(
+                path = event?.imagePath.orEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            EventInfoPanel(
+                event = event,
+                onBack = onBack,
+                modifier = Modifier
+                    .width(320.dp)
+                    .fillMaxHeight(),
+                fillRemainingHeight = true
+            )
 
-                Text("事件資訊", style = MaterialTheme.typography.titleLarge)
-                DetailRow("模式", event.mode)
-                DetailRow("狀態", event.status)
-                DetailRow("時間", event.startedAt.formatTime())
-                DetailRow("信心分數", "%.2f".format(event.confidence))
+            CapturedImage(
+                path = event?.imagePath.orEmpty(),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun EventInfoPanel(
+    event: IntrusionEventEntity?,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    fillRemainingHeight: Boolean = false
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        tonalElevation = 1.dp,
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Button(onClick = onBack) {
+                Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+                Text("返回")
+            }
+
+            if (event == null) {
+                Text("找不到這筆事件")
+                return@Column
+            }
+
+            Text("事件資訊", style = MaterialTheme.typography.titleLarge)
+            DetailRow("模式", event.mode)
+            DetailRow("狀態", event.status)
+            DetailRow("時間", event.startedAt.formatTime())
+            DetailRow("信心分數", "%.2f".format(event.confidence))
+            if (fillRemainingHeight) {
                 Spacer(modifier = Modifier.weight(1f))
             }
         }
-
-        CapturedImage(
-            path = event?.imagePath.orEmpty(),
-            modifier = Modifier.weight(1f)
-        )
     }
 }
 
