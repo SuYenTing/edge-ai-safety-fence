@@ -10,6 +10,8 @@
 
 目前主流程已包含相機監控、警戒區編輯、AI 偵測、入侵判斷、警報、截圖與事件歷史。專案中也保留圖片與影片模擬相關類別，後續可擴充為離線測試模式。
 
+[專案簡報連結](https://docs.google.com/presentation/d/1rq6-mDHOYPo-1eyL6ZJ15oLOlSuLi3o3naRD8iBpYZA/edit?usp=sharing)
+
 ## 專案目標
 
 - 在 Android 裝置端完成即時人員偵測，不依賴雲端推論。
